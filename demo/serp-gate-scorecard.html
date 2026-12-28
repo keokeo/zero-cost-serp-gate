@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none';">
+  <title>Zero-Cost SERP Gate — US SERP &amp; Domain Autopsy Scorecard</title>
+  <style>
+    :root {
+      --bg: #FAF9F5;
+      --surface: #F3F1EA;
+      --paper: #FFFFFF;
+      --ink: #181715;
+      --ink-secondary: #535049;
+      --ink-muted: #78746B;
+      --rule: #DEDAD0;
+      --rule-strong: #C9C3B6;
+
+      --go-ink: #165B3A;
+      --go-bg: #EBF5EF;
+      --go-border: #AED6BF;
+
+      --hold-ink: #8A5300;
+      --hold-bg: #FCF4DF;
+      --hold-border: #E5C88B;
+
+      --reject-ink: #A32A1F;
+      --reject-bg: #FCECE9;
+      --reject-border: #E8B1A8;
+
+      --serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Songti SC", "STSong", serif;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 16px;
+      line-height: 1.55;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+
+    .page {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+    }
+
+    /* Masthead */
+    .masthead {
+      border-bottom: 2px solid var(--ink);
+      padding-bottom: 20px;
+      margin-bottom: 20px;
+    }
+
+    .kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin: 0 0 8px;
+    }
+
+    .title-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 12px 24px;
+    }
+
+    h1 {
+      font-family: var(--serif);
+      font-size: clamp(26px, 4vw, 36px);
+      font-weight: 700;
+      line-height: 1.18;
+      letter-spacing: -0.015em;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .subtitle {
+      margin: 8px 0 0;
+      font-size: 14px;
+      color: var(--ink-secondary);
+      max-width: 660px;
+    }
+
+    .example-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--rule);
+    }
+
+    .example-label {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+      margin-right: 4px;
+    }
+
+    /* Buttons */
+    button, .link-btn {
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.2;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--ink);
+      color: var(--bg);
+      border: 1px solid var(--ink);
+      padding: 10px 16px;
+    }
+
+    .btn-primary:hover {
+      background: #2E2C28;
+    }
+
+    .btn-secondary {
+      background: var(--paper);
+      color: var(--ink);
+      border: 1px solid var(--rule-strong);
+      padding: 8px 13px;
+    }
+
+    .btn-secondary:hover {
+      background: var(--surface);
+      border-color: var(--ink);
+    }
+
+    .btn-subtle {
+      background: transparent;
+      color: var(--ink-secondary);
+      border: 1px solid var(--rule);
+      padding: 7px 11px;
+      font-size: 12px;
+    }
+
+    .btn-subtle:hover {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--rule-strong);
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    button:disabled,
+    .link-btn[aria-disabled="true"] {
+      opacity: 0.42;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    a:focus-visible,
+    summary:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    /* Verdict Strip (Top & Bottom) */
+    .verdict-panel {
+      border: 1px solid var(--hold-border);
+      background: var(--hold-bg);
+      color: var(--hold-ink);
+      border-radius: 4px;
+      padding: 16px 18px;
+      margin-bottom: 28px;
+    }
+
+    .verdict-panel.is-go {
+      border-color: var(--go-border);
+      background: var(--go-bg);
+      color: var(--go-ink);
+    }
+
+    .verdict-panel.is-hold {
+      border-color: var(--hold-border);
+      background: var(--hold-bg);
+      color: var(--hold-ink);
+    }
+
+    .verdict-panel.is-reject {
+      border-color: var(--reject-border);
+      background: var(--reject-bg);
+      color: var(--reject-ink);
+    }
+
+    .verdict-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px 16px;
+    }
+
+    .verdict-badge-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .verdict-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 7px;
+      border-radius: 3px;
+      border: 1px solid currentColor;
+    }
+
+    .verdict-title {
+      font-family: var(--serif);
+      font-size: clamp(19px, 2.8vw, 23px);
+      font-weight: 700;
+      margin: 0;
+      line-height: 1.2;
+    }
+
+    .gate-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+    }
+
+    .gate-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.65);
+      border: 1px solid currentColor;
+      color: inherit;
+    }
+
+    .verdict-reason {
+      margin: 8px 0 0;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    .verdict-bullets {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+
+    .verdict-bullets li {
+      margin: 3px 0;
+    }
+
+    /* Editorial Sections (flat, hairline separated — zero nested card-in-card) */
+    .section {
+      padding: 24px 0;
+      border-top: 1px solid var(--rule);
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px 16px;
+      margin-bottom: 16px;
+    }
+
+    .section-num {
+      font-family: var(--mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-right: 8px;
+    }
+
+    .section h2 {
+      font-family: var(--serif);
+      font-size: 21px;
+      font-weight: 700;
+      margin: 0;
+      display: inline;
+      color: var(--ink);
+    }
+
+    .section-meta {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    /* Inputs */
+    .input-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .field label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .field-hint {
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      width: 100%;
+      min-width: 0;
+      background: var(--paper);
+      color: var(--ink);
+      border: 1px solid var(--rule-strong);
+      border-radius: 4px;
+      padding: 10px 12px;
+      font-family: var(--sans);
+      font-size: 14px;
+    }
+
+    input[type="number"] {
+      font-family: var(--mono);
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus {
+      border-color: var(--ink);
+    }
+
+    /* Direct Links Table-like Rows */
+    .link-list {
+      border-top: 1px solid var(--rule);
+    }
+
+    .link-row {
+      display: grid;
+      grid-template-columns: 185px minmax(0, 1fr) auto;
+      gap: 10px 14px;
+      align-items: center;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .link-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .link-sub {
+      display: block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 400;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    .link-url {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      padding: 6px 9px;
+      background: var(--surface);
+      border-radius: 3px;
+    }
+
+    .link-url.is-empty {
+      color: var(--ink-muted);
+      font-style: italic;
+    }
+
+    .link-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Gate Blocks */
+    .gate-block {
+      padding: 18px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .gate-block:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .gate-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .gate-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    .gate-status-label {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+    }
+
+    /* Hard Lock Checkbox */
+    .lock-check {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px 14px;
+      border: 1px solid var(--hold-border);
+      background: var(--hold-bg);
+      border-radius: 4px;
+      margin-bottom: 16px;
+      cursor: pointer;
+    }
+
+    .lock-check.is-verified {
+      border-color: var(--go-border);
+      background: var(--go-bg);
+    }
+
+    .lock-check input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin: 2px 0 0;
+      accent-color: var(--ink);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .lock-check-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      display: block;
+    }
+
+    .lock-check-sub {
+      font-size: 12px;
+      color: var(--ink-secondary);
+      display: block;
+      margin-top: 2px;
+    }
+
+    /* Choice Rows (Segmented Radio Buttons) */
+    .criteria-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .criteria-item {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .criteria-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .radio-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .radio-chip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+    }
+
+    .radio-chip input[type="radio"] {
+      position: absolute;
+      opacity: 0;
+      width: 1px;
+      height: 1px;
+    }
+
+    .radio-chip span {
+      display: inline-block;
+      padding: 7px 12px;
+      font-size: 13px;
+      border: 1px solid var(--rule-strong);
+      border-radius: 4px;
+      background: var(--paper);
+      color: var(--ink-secondary);
+      transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .radio-chip input[type="radio"]:checked + span {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg);
+      font-weight: 600;
+    }
+
+    .radio-chip input[type="radio"]:focus-visible + span {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    .radio-chip.is-danger input[type="radio"]:checked + span {
+      background: var(--reject-ink);
+      border-color: var(--reject-ink);
+      color: #FFFFFF;
+    }
+
+    .radio-chip.is-safe input[type="radio"]:checked + span {
+      background: var(--go-ink);
+      border-color: var(--go-ink);
+      color: #FFFFFF;
+    }
+
+    /* Gate 3 Year Inputs & Auto Diagnosis */
+    .year-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 220px));
+      gap: 12px 16px;
+      margin-bottom: 12px;
+    }
+
+    .autopsy-banner {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 9px 12px;
+      border-radius: 4px;
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      color: var(--ink-secondary);
+      margin-bottom: 14px;
+    }
+
+    .autopsy-banner.is-rereg {
+      border-color: var(--reject-border);
+      background: var(--reject-bg);
+      color: var(--reject-ink);
+      font-weight: 600;
+    }
+
+    .autopsy-banner.is-clean {
+      border-color: var(--go-border);
+      background: var(--go-bg);
+      color: var(--go-ink);
+      font-weight: 600;
+    }
+
+    /* Collapsible secondary info */
+    details {
+      margin-top: 12px;
+    }
+
+    summary {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--ink-secondary);
+      cursor: pointer;
+      user-select: none;
+      padding: 4px 0;
+    }
+
+    summary:hover {
+      color: var(--ink);
+    }
+
+    .code-inline {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      padding: 8px 11px;
+      border-radius: 4px;
+      margin-top: 8px;
+      overflow-x: auto;
+      white-space: pre;
+      color: var(--ink);
+    }
+
+    /* Checklist (Above-the-fold 3 items) */
+    .check-list {
+      display: flex;
+      flex-direction: column;
+      border-top: 1px solid var(--rule);
+    }
+
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--rule);
+      cursor: pointer;
+    }
+
+    .check-item input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      margin: 2px 0 0;
+      accent-color: var(--ink);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .check-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      display: block;
+    }
+
+    .check-desc {
+      font-size: 13px;
+      color: var(--ink-secondary);
+      display: block;
+      margin-top: 2px;
+    }
+
+    /* Export Section */
+    .export-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin: 16px 0 12px;
+    }
+
+    .toast {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--go-ink);
+      min-height: 18px;
+    }
+
+    .md-preview {
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      padding: 14px 16px;
+      margin: 10px 0 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--ink);
+      max-height: 360px;
+      overflow-y: auto;
+    }
+
+    footer {
+      margin-top: 32px;
+      padding-top: 16px;
+      border-top: 1px solid var(--rule);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Mobile Responsive (390x844 and down to 320px) */
+    @media (max-width: 720px) {
+      .page {
+        padding: 20px 16px 48px;
+      }
+
+      .input-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .link-row {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+
+      .link-actions {
+        justify-content: flex-start;
+      }
+
+      .year-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .export-actions .btn-primary,
+      .export-actions .btn-secondary {
+        flex: 1 1 auto;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .year-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="masthead">
+      <p class="kicker">ZERO-COST SERP GATE · OFFLINE SCORECARD</p>
+      <div class="title-row">
+        <h1>US SERP &amp; Domain Autopsy Gate</h1>
+      </div>
+      <p class="subtitle">
+        美区 Google 前 10 实核 · 合规排雷 · RDAP + Wayback 老米验尸。纯单文件离线运行，零外部请求、零 API Key。
+      </p>
+      <div class="example-bar" aria-label="公开反例一键载入">
+        <span class="example-label">5 秒体验公开淘汰反例:</span>
+        <button type="button" class="btn-secondary btn-sm" id="btnExample1">反例 1: ai code security scanner</button>
+        <button type="button" class="btn-secondary btn-sm" id="btnExample2">反例 2: wcagcompliancecheck.com</button>
+        <button type="button" class="btn-subtle" id="btnReset">Reset / 清空</button>
+      </div>
+    </header>
+
+    <!-- Top Live Verdict Strip -->
+    <section class="verdict-panel is-hold" id="topVerdictPanel" aria-live="polite">
+      <div class="verdict-top">
+        <div class="verdict-badge-wrap">
+          <span class="verdict-tag" id="topVerdictTag">LOCKED</span>
+          <h2 class="verdict-title" id="topVerdictTitle">HOLD — Do Not Buy Domain</h2>
+        </div>
+        <div class="gate-pills" id="topGatePills"></div>
+      </div>
+      <p class="verdict-reason" id="topVerdictReason"></p>
+      <ul class="verdict-bullets" id="topVerdictBullets"></ul>
+    </section>
+
+    <!-- Section 01: Direct Links -->
+    <section class="section" aria-labelledby="sec1Title">
+      <div class="section-head">
+        <div>
+          <span class="section-num">01</span>
+          <h2 id="sec1Title">零成本直链生成</h2>
+        </div>
+        <span class="section-meta">hl=en&amp;gl=us&amp;pws=0 · Wayback · RDAP</span>
+      </div>
+
+      <div class="input-grid">
+        <div class="field">
+          <label for="keywordInput">候选英文关键词（必填）</label>
+          <input type="text" id="keywordInput" placeholder="例如：invoice late fee calculator" autocomplete="off" spellcheck="false">
+          <span class="field-hint">用于生成美区无个性化 Google 搜索直链</span>
+        </div>
+        <div class="field">
+          <label for="domainInput">竞品 / 候选域名（可选）</label>
+          <input type="text" id="domainInput" placeholder="例如：https://example.com/tool（自动清洗为纯 host）" autocomplete="off" spellcheck="false">
+          <span class="field-hint" id="domainCleanHint">自动清洗协议、路径、端口与前导 www.</span>
+        </div>
+      </div>
+
+      <div class="link-list">
+        <div class="link-row">
+          <div class="link-name">
+            美区无个性化 Google
+            <span class="link-sub">hl=en&amp;gl=us&amp;pws=0</span>
+          </div>
+          <div class="link-url is-empty" id="googleUrlText">请输入候选英文关键词生成直链</div>
+          <div class="link-actions">
+            <a class="link-btn btn-secondary btn-sm" id="googleOpenBtn" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">Open ↗</a>
+            <button type="button" class="btn-subtle btn-sm" id="googleCopyBtn" disabled>Copy</button>
+          </div>
+        </div>
+
+        <div class="link-row">
+          <div class="link-name">
+            Wayback 历史存档
+            <span class="link-sub">web.archive.org</span>
+          </div>
+          <div class="link-url is-empty" id="waybackUrlText">请输入竞品或候选域名生成直链</div>
+          <div class="link-actions">
+            <a class="link-btn btn-secondary btn-sm" id="waybackOpenBtn" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">Open ↗</a>
+            <button type="button" class="btn-subtle btn-sm" id="waybackCopyBtn" disabled>Copy</button>
+          </div>
+        </div>
+
+        <div class="link-row">
+          <div class="link-name">
+            RDAP 真站龄查询
+            <span class="link-sub">rdap.org/domain</span>
+          </div>
+          <div class="link-url is-empty" id="rdapUrlText">请输入竞品或候选域名生成直链</div>
+          <div class="link-actions">
+            <a class="link-btn btn-secondary btn-sm" id="rdapOpenBtn" href="#" target="_blank" rel="noopener noreferrer" aria-disabled="true">Open ↗</a>
+            <button type="button" class="btn-subtle btn-sm" id="rdapCopyBtn" disabled>Copy</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 02: Three Gates -->
+    <section class="section" aria-labelledby="sec2Title">
+      <div class="section-head">
+        <div>
+          <span class="section-num">02</span>
+          <h2 id="sec2Title">三道门禁交互计分板</h2>
+        </div>
+        <span class="section-meta">未核实美区 Google 前 10 强制锁黄灯</span>
+      </div>
+
+      <!-- Gate 1 -->
+      <div class="gate-block">
+        <div class="gate-header">
+          <h3 class="gate-title">Gate 1 · 美区 Google 前 10 实核</h3>
+          <span class="gate-status-label" id="gate1StatusText">未实核（锁定）</span>
+        </div>
+
+        <label class="lock-check" id="lockCheckBox" for="serpVerifiedCheck">
+          <input type="checkbox" id="serpVerifiedCheck">
+          <span>
+            <span class="lock-check-title">已打开美区无痕 / 无个性化 Google 前 10 真实结果（hl=en&amp;gl=us&amp;pws=0）</span>
+            <span class="lock-check-sub">硬防呆红线：未勾选本项前，无论其他分项结果如何，结论牌始终强制锁定黄灯 HOLD — Do Not Buy Domain。</span>
+          </span>
+        </label>
+
+        <div class="criteria-list">
+          <div class="criteria-item">
+            <span class="criteria-label">1. 前 10 中真实新站 / 弱站 / 免费二级域数量</span>
+            <div class="radio-group" role="radiogroup" aria-label="前 10 弱站数量">
+              <label class="radio-chip"><input type="radio" name="weakSites" value="" checked><span>未选择</span></label>
+              <label class="radio-chip is-danger"><input type="radio" name="weakSites" value="0"><span>0 个（无弱站空隙）</span></label>
+              <label class="radio-chip is-safe"><input type="radio" name="weakSites" value="1-2"><span>1–2 个（可切入）</span></label>
+              <label class="radio-chip is-safe"><input type="radio" name="weakSites" value="3+"><span>3+ 个（蓝海窗口）</span></label>
+            </div>
+          </div>
+
+          <div class="criteria-item">
+            <span class="criteria-label">2. 是否被 AI Overview / 零点击答案框截流</span>
+            <div class="radio-group" role="radiogroup" aria-label="AI Overview 截流情况">
+              <label class="radio-chip"><input type="radio" name="aiOverview" value="" checked><span>未选择</span></label>
+              <label class="radio-chip is-safe"><input type="radio" name="aiOverview" value="none"><span>无明显截流</span></label>
+              <label class="radio-chip"><input type="radio" name="aiOverview" value="partial"><span>部分截流（仍需进站操作）</span></label>
+              <label class="radio-chip is-danger"><input type="radio" name="aiOverview" value="severe"><span>严重截流（零点击直接给答案）</span></label>
+            </div>
+          </div>
+
+          <div class="criteria-item">
+            <span class="criteria-label">3. 前 10 是否被巨头 / 权威老站焊死</span>
+            <div class="radio-group" role="radiogroup" aria-label="是否巨头焊死">
+              <label class="radio-chip"><input type="radio" name="giantLocked" value="" checked><span>未选择</span></label>
+              <label class="radio-chip is-safe"><input type="radio" name="giantLocked" value="no"><span>否（存在独立小站机会）</span></label>
+              <label class="radio-chip is-danger"><input type="radio" name="giantLocked" value="yes"><span>是（巨头与高权重老站焊死）</span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gate 2 -->
+      <div class="gate-block">
+        <div class="gate-header">
+          <h3 class="gate-title">Gate 2 · 法律与支付合规排雷</h3>
+          <span class="gate-status-label" id="gate2StatusText">待核验</span>
+        </div>
+        <div class="criteria-item">
+          <span class="criteria-label">是否触碰越狱 / 攻击 / 灰色爬虫 / 商标侵权 / 高拒付支付风控红线</span>
+          <div class="radio-group" role="radiogroup" aria-label="合规排雷">
+            <label class="radio-chip"><input type="radio" name="compliance" value="" checked><span>未核验</span></label>
+            <label class="radio-chip is-safe"><input type="radio" name="compliance" value="pass"><span>合规通过（无任何红线）</span></label>
+            <label class="radio-chip is-danger"><input type="radio" name="compliance" value="redline"><span>触碰红线（一票否决）</span></label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Gate 3 -->
+      <div class="gate-block">
+        <div class="gate-header">
+          <h3 class="gate-title">Gate 3 · Wayback + RDAP 老米验尸</h3>
+          <span class="gate-status-label" id="gate3StatusText">待核验</span>
+        </div>
+
+        <div class="year-grid">
+          <div class="field">
+            <label for="rdapYearInput">RDAP 注册年份（可选）</label>
+            <input type="number" id="rdapYearInput" min="1985" max="2035" placeholder="例如：2025">
+          </div>
+          <div class="field">
+            <label for="waybackYearInput">Wayback 最早存档年份（可选）</label>
+            <input type="number" id="waybackYearInput" min="1996" max="2035" placeholder="例如：2019">
+          </div>
+        </div>
+
+        <div class="autopsy-banner" id="autopsyCalcBanner">
+          输入 RDAP 与 Wayback 年份可自动计算差值（若 RDAP 年份 - Wayback 年份 &gt;= 1，将提示 SUSPECTED_EXPIRED_DOMAIN_REREG）。
+        </div>
+
+        <div class="criteria-item">
+          <span class="criteria-label">老米验尸最终结论</span>
+          <div class="radio-group" role="radiogroup" aria-label="老米验尸结论">
+            <label class="radio-chip"><input type="radio" name="autopsyVerdict" value="unverified" checked><span>尚未核验</span></label>
+            <label class="radio-chip is-safe"><input type="radio" name="autopsyVerdict" value="clean"><span>吻合无异常（真实新站 / 无历史存档）</span></label>
+            <label class="radio-chip is-danger"><input type="radio" name="autopsyVerdict" value="suspected_rereg"><span>疑似过期老米重注（SUSPECTED_EXPIRED_DOMAIN_REREG）</span></label>
+          </div>
+        </div>
+
+        <details>
+          <summary>查看本机零依赖 Python 批量验尸命令（scripts/domain_autopsy.py）</summary>
+          <div class="code-inline" id="cliSnippetBox">python3 scripts/domain_autopsy.py --domain example.com --markdown</div>
+        </details>
+      </div>
+    </section>
+
+    <!-- Section 03: Above-the-fold 3 Retention Rules -->
+    <section class="section" aria-labelledby="sec3Title">
+      <div class="section-head">
+        <div>
+          <span class="section-num">03</span>
+          <h2 id="sec3Title">小白工具站首屏防流失 3 条自查清单</h2>
+        </div>
+        <span class="section-meta" id="retentionProgress">0 / 3 已自查</span>
+      </div>
+
+      <div class="check-list">
+        <label class="check-item" for="retExample">
+          <input type="checkbox" id="retExample">
+          <span>
+            <span class="check-title">① 首屏预载生活场景一键示例</span>
+            <span class="check-desc">访客打开 3 秒内即可点选真实场景示例直接看到输出结果，不让用户对着空白输入框发呆。</span>
+          </span>
+        </label>
+        <label class="check-item" for="retAnchor">
+          <input type="checkbox" id="retAnchor">
+          <span>
+            <span class="check-title">② 一眼亮明省钱 / 省时锚点</span>
+            <span class="check-desc">首屏标题与副标题直给量化收益（省多少时间、避开多少成本或步骤），避免抽象技术黑话。</span>
+          </span>
+        </label>
+        <label class="check-item" for="retCollapse">
+          <input type="checkbox" id="retCollapse">
+          <span>
+            <span class="check-title">③ 折叠进阶参数</span>
+            <span class="check-desc">首屏只保留 1–3 个核心输入，边缘配置与高级参数收入默认折叠区，降低首屏决策负担。</span>
+          </span>
+        </label>
+      </div>
+    </section>
+
+    <!-- Section 04: Bottom Verdict & Markdown Export -->
+    <section class="section" aria-labelledby="sec4Title">
+      <div class="section-head">
+        <div>
+          <span class="section-num">04</span>
+          <h2 id="sec4Title">最终裁决与 Markdown 评估单</h2>
+        </div>
+        <span class="section-meta">纯前端生成 · 零网络上传</span>
+      </div>
+
+      <div class="verdict-panel is-hold" id="bottomVerdictPanel" aria-live="polite">
+        <div class="verdict-top">
+          <div class="verdict-badge-wrap">
+            <span class="verdict-tag" id="bottomVerdictTag">LOCKED</span>
+            <h3 class="verdict-title" id="bottomVerdictTitle">HOLD — Do Not Buy Domain</h3>
+          </div>
+          <div class="gate-pills" id="bottomGatePills"></div>
+        </div>
+        <p class="verdict-reason" id="bottomVerdictReason"></p>
+        <ul class="verdict-bullets" id="bottomVerdictBullets"></ul>
+      </div>
+
+      <div class="export-actions">
+        <button type="button" class="btn-primary" id="btnCopyMd">复制 Markdown 评估单</button>
+        <button type="button" class="btn-secondary" id="btnDownloadMd">下载 .md 文件</button>
+        <span class="toast" id="actionToast" role="status" aria-live="polite"></span>
+      </div>
+
+      <details open>
+        <summary>预览实时 Markdown 评估单</summary>
+        <pre class="md-preview" id="mdPreview"></pre>
+      </details>
+    </section>
+
+    <footer>
+      <span>zero-cost-serp-gate · MIT License</span>
+      <span>100% Offline Single-File HTML · Strict CSP · Zero Trackers</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var el = {
+        keywordInput: document.getElementById("keywordInput"),
+        domainInput: document.getElementById("domainInput"),
+        domainCleanHint: document.getElementById("domainCleanHint"),
+
+        googleUrlText: document.getElementById("googleUrlText"),
+        googleOpenBtn: document.getElementById("googleOpenBtn"),
+        googleCopyBtn: document.getElementById("googleCopyBtn"),
+
+        waybackUrlText: document.getElementById("waybackUrlText"),
+        waybackOpenBtn: document.getElementById("waybackOpenBtn"),
+        waybackCopyBtn: document.getElementById("waybackCopyBtn"),
+
+        rdapUrlText: document.getElementById("rdapUrlText"),
+        rdapOpenBtn: document.getElementById("rdapOpenBtn"),
+        rdapCopyBtn: document.getElementById("rdapCopyBtn"),
+
+        serpVerifiedCheck: document.getElementById("serpVerifiedCheck"),
+        lockCheckBox: document.getElementById("lockCheckBox"),
+        gate1StatusText: document.getElementById("gate1StatusText"),
+        gate2StatusText: document.getElementById("gate2StatusText"),
+        gate3StatusText: document.getElementById("gate3StatusText"),
+
+        rdapYearInput: document.getElementById("rdapYearInput"),
+        waybackYearInput: document.getElementById("waybackYearInput"),
+        autopsyCalcBanner: document.getElementById("autopsyCalcBanner"),
+        cliSnippetBox: document.getElementById("cliSnippetBox"),
+
+        retExample: document.getElementById("retExample"),
+        retAnchor: document.getElementById("retAnchor"),
+        retCollapse: document.getElementById("retCollapse"),
+        retentionProgress: document.getElementById("retentionProgress"),
+
+        topVerdictPanel: document.getElementById("topVerdictPanel"),
+        topVerdictTag: document.getElementById("topVerdictTag"),
+        topVerdictTitle: document.getElementById("topVerdictTitle"),
+        topGatePills: document.getElementById("topGatePills"),
+        topVerdictReason: document.getElementById("topVerdictReason"),
+        topVerdictBullets: document.getElementById("topVerdictBullets"),
+
+        bottomVerdictPanel: document.getElementById("bottomVerdictPanel"),
+        bottomVerdictTag: document.getElementById("bottomVerdictTag"),
+        bottomVerdictTitle: document.getElementById("bottomVerdictTitle"),
+        bottomGatePills: document.getElementById("bottomGatePills"),
+        bottomVerdictReason: document.getElementById("bottomVerdictReason"),
+        bottomVerdictBullets: document.getElementById("bottomVerdictBullets"),
+
+        btnExample1: document.getElementById("btnExample1"),
+        btnExample2: document.getElementById("btnExample2"),
+        btnReset: document.getElementById("btnReset"),
+        btnCopyMd: document.getElementById("btnCopyMd"),
+        btnDownloadMd: document.getElementById("btnDownloadMd"),
+        actionToast: document.getElementById("actionToast"),
+        mdPreview: document.getElementById("mdPreview")
+      };
+
+      var currentLinks = { google: "", wayback: "", rdap: "" };
+      var currentMarkdown = "";
+      var toastTimer = null;
+
+      function getRadioValue(name) {
+        var checked = document.querySelector('input[name="' + name + '"]:checked');
+        return checked ? checked.value : "";
+      }
+
+      function setRadioValue(name, value) {
+        var nodes = document.querySelectorAll('input[name="' + name + '"]');
+        for (var i = 0; i < nodes.length; i++) {
+          nodes[i].checked = (nodes[i].value === value);
+        }
+      }
+
+      function cleanDomain(raw) {
+        if (!raw) return "";
+        var text = raw.trim().replace(/^["'<>]+|["'<>]+$/g, "");
+        if (!text) return "";
+        text = text.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, "");
+        text = text.replace(/^\/\//, "");
+        text = text.split(/[/?#\s]/)[0];
+        if (text.indexOf("@") !== -1) {
+          text = text.split("@").pop();
+        }
+        if (text.indexOf(":") !== -1) {
+          text = text.split(":")[0];
+        }
+        text = text.toLowerCase().replace(/\.+$/, "");
+        if (text.indexOf("www.") === 0 && text.split(".").length >= 3) {
+          text = text.slice(4);
+        }
+        if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(text)) {
+          return "";
+        }
+        return text;
+      }
+
+      function parseYear(raw) {
+        if (!raw) return null;
+        var s = String(raw).trim();
+        if (!/^\d{4}$/.test(s)) return null;
+        var y = parseInt(s, 10);
+        if (y < 1985 || y > 2035) return null;
+        return y;
+      }
+
+      function showToast(message) {
+        el.actionToast.textContent = message;
+        if (toastTimer) {
+          window.clearTimeout(toastTimer);
+        }
+        toastTimer = window.setTimeout(function () {
+          el.actionToast.textContent = "";
+        }, 2600);
+      }
+
+      function copyText(text, onSuccess) {
+        if (!text) return;
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(text).then(function () {
+            onSuccess();
+          }).catch(function () {
+            fallbackCopy(text, onSuccess);
+          });
+        } else {
+          fallbackCopy(text, onSuccess);
+        }
+      }
+
+      function fallbackCopy(text, onSuccess) {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.top = "-9999px";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        try {
+          var ok = document.execCommand("copy");
+          if (ok) {
+            onSuccess();
+          } else {
+            showToast("复制失败，请手动选中预览区复制");
+          }
+        } catch (_err) {
+          showToast("复制失败，请手动选中预览区复制");
+        }
+        document.body.removeChild(ta);
+      }
+
+      function flashButtonLabel(btn, temporaryText) {
+        var original = btn.getAttribute("data-orig-label") || btn.textContent;
+        btn.setAttribute("data-orig-label", original);
+        btn.textContent = temporaryText;
+        window.setTimeout(function () {
+          btn.textContent = original;
+        }, 1500);
+      }
+
+      function updateLinkRow(urlTextEl, openBtnEl, copyBtnEl, url, emptyPlaceholder) {
+        if (url) {
+          urlTextEl.textContent = url;
+          urlTextEl.classList.remove("is-empty");
+          openBtnEl.setAttribute("href", url);
+          openBtnEl.setAttribute("aria-disabled", "false");
+          copyBtnEl.disabled = false;
+        } else {
+          urlTextEl.textContent = emptyPlaceholder;
+          urlTextEl.classList.add("is-empty");
+          openBtnEl.setAttribute("href", "#");
+          openBtnEl.setAttribute("aria-disabled", "true");
+          copyBtnEl.disabled = true;
+        }
+      }
+
+      function renderGatePills(container, pills) {
+        container.replaceChildren();
+        for (var i = 0; i < pills.length; i++) {
+          var span = document.createElement("span");
+          span.className = "gate-pill";
+          span.textContent = pills[i];
+          container.appendChild(span);
+        }
+      }
+
+      function renderBullets(container, items) {
+        container.replaceChildren();
+        for (var i = 0; i < items.length; i++) {
+          var li = document.createElement("li");
+          li.textContent = items[i];
+          container.appendChild(li);
+        }
+      }
+
+      function applyVerdictToPanel(panel, tagEl, titleEl, pillsEl, reasonEl, bulletsEl, result) {
+        panel.classList.remove("is-go", "is-hold", "is-reject");
+        panel.classList.add(result.className);
+        tagEl.textContent = result.tag;
+        titleEl.textContent = result.title;
+        reasonEl.textContent = result.reason;
+        renderGatePills(pillsEl, result.pills);
+        renderBullets(bulletsEl, result.bullets);
+      }
+
+      function syncAutopsyFromYears() {
+        var rdapYear = parseYear(el.rdapYearInput.value);
+        var wbYear = parseYear(el.waybackYearInput.value);
+
+        el.autopsyCalcBanner.classList.remove("is-rereg", "is-clean");
+
+        if (rdapYear !== null && wbYear !== null) {
+          var gap = rdapYear - wbYear;
+          if (gap >= 1) {
+            el.autopsyCalcBanner.classList.add("is-rereg");
+            el.autopsyCalcBanner.textContent =
+              "自动判定：SUSPECTED_EXPIRED_DOMAIN_REREG（RDAP " + rdapYear + " − Wayback " + wbYear + " = +" + gap + " 年，疑似过期老米重注）";
+            setRadioValue("autopsyVerdict", "suspected_rereg");
+          } else {
+            el.autopsyCalcBanner.classList.add("is-clean");
+            el.autopsyCalcBanner.textContent =
+              "自动判定：CLEAN_CONSISTENT（RDAP " + rdapYear + " vs Wayback " + wbYear + "，Wayback 未早于 RDAP，站龄一致）";
+            setRadioValue("autopsyVerdict", "clean");
+          }
+        } else {
+          el.autopsyCalcBanner.textContent =
+            "输入 RDAP 与 Wayback 年份可自动计算差值（若 RDAP 年份 - Wayback 年份 >= 1，将提示 SUSPECTED_EXPIRED_DOMAIN_REREG）。";
+        }
+      }
+
+      function evaluateState() {
+        var keyword = el.keywordInput.value.trim();
+        var rawDomain = el.domainInput.value.trim();
+        var domain = cleanDomain(rawDomain);
+
+        var serpVerified = el.serpVerifiedCheck.checked;
+        var weakSites = getRadioValue("weakSites");
+        var aiOverview = getRadioValue("aiOverview");
+        var giantLocked = getRadioValue("giantLocked");
+        var compliance = getRadioValue("compliance");
+        var autopsyVerdict = getRadioValue("autopsyVerdict");
+        var rdapYear = parseYear(el.rdapYearInput.value);
+        var wbYear = parseYear(el.waybackYearInput.value);
+
+        // Links
+        currentLinks.google = keyword
+          ? "https://www.google.com/search?hl=en&gl=us&pws=0&q=" + encodeURIComponent(keyword)
+          : "";
+        currentLinks.wayback = domain
+          ? "https://web.archive.org/web/*/" + encodeURIComponent(domain)
+          : "";
+        currentLinks.rdap = domain
+          ? "https://rdap.org/domain/" + encodeURIComponent(domain)
+          : "";
+
+        if (rawDomain && domain) {
+          el.domainCleanHint.textContent = "已清洗为纯 host: " + domain;
+        } else if (rawDomain && !domain) {
+          el.domainCleanHint.textContent = "域名格式无效，请输入类似 example.com 的域名";
+        } else {
+          el.domainCleanHint.textContent = "自动清洗协议、路径、端口与前导 www.";
+        }
+
+        el.cliSnippetBox.textContent =
+          "python3 scripts/domain_autopsy.py --domain " + (domain || "example.com") + " --markdown";
+
+        updateLinkRow(el.googleUrlText, el.googleOpenBtn, el.googleCopyBtn, currentLinks.google, "请输入候选英文关键词生成直链");
+        updateLinkRow(el.waybackUrlText, el.waybackOpenBtn, el.waybackCopyBtn, currentLinks.wayback, "请输入竞品或候选域名生成直链");
+        updateLinkRow(el.rdapUrlText, el.rdapOpenBtn, el.rdapCopyBtn, currentLinks.rdap, "请输入竞品或候选域名生成直链");
+
+        // Lock check visual state
+        if (serpVerified) {
+          el.lockCheckBox.classList.add("is-verified");
+        } else {
+          el.lockCheckBox.classList.remove("is-verified");
+        }
+
+        // Gate status labels
+        var gate1Pill = "Gate 1: 待实核";
+        if (!serpVerified) {
+          el.gate1StatusText.textContent = "未实核（强制锁定）";
+          gate1Pill = "Gate 1: 未实核";
+        } else if (giantLocked === "yes" || aiOverview === "severe") {
+          el.gate1StatusText.textContent = "不通过（红灯）";
+          gate1Pill = "Gate 1: REJECT";
+        } else if ((weakSites === "1-2" || weakSites === "3+") && giantLocked === "no" && (aiOverview === "none" || aiOverview === "partial")) {
+          el.gate1StatusText.textContent = "通过";
+          gate1Pill = "Gate 1: PASS";
+        } else {
+          el.gate1StatusText.textContent = "待补全";
+          gate1Pill = "Gate 1: HOLD";
+        }
+
+        var gate2Pill = "Gate 2: 待核验";
+        if (compliance === "pass") {
+          el.gate2StatusText.textContent = "合规通过";
+          gate2Pill = "Gate 2: PASS";
+        } else if (compliance === "redline") {
+          el.gate2StatusText.textContent = "触碰红线（一票否决）";
+          gate2Pill = "Gate 2: REJECT";
+        } else {
+          el.gate2StatusText.textContent = "待核验";
+        }
+
+        var gate3Pill = "Gate 3: 待验尸";
+        if (autopsyVerdict === "clean") {
+          el.gate3StatusText.textContent = "站龄吻合无异常";
+          gate3Pill = "Gate 3: PASS";
+        } else if (autopsyVerdict === "suspected_rereg") {
+          el.gate3StatusText.textContent = "疑似老米重注";
+          gate3Pill = "Gate 3: REREG ALERT";
+        } else {
+          el.gate3StatusText.textContent = "尚未核验";
+        }
+
+        // Decision engine
+        var verdict;
+        var pills = [gate1Pill, gate2Pill, gate3Pill];
+
+        if (!serpVerified) {
+          var holdBullets = [
+            "硬防呆锁定：请先点击上方「美区无个性化 Google」直链，在无痕窗口实核真实前 10 结果后再勾选确认框。"
+          ];
+          if (!keyword) {
+            holdBullets.push("待补项：尚未填写候选英文关键词。");
+          }
+          if (compliance === "redline") {
+            holdBullets.push("预警：Gate 2 已标记触碰合规红线（解锁实核后将直接判定 REJECT）。");
+          }
+          if (autopsyVerdict === "suspected_rereg") {
+            holdBullets.push("预警：Gate 3 已标记疑似过期老米重注（SUSPECTED_EXPIRED_DOMAIN_REREG）。");
+          }
+          verdict = {
+            code: "HOLD",
+            className: "is-hold",
+            tag: "HARD LOCK · HOLD",
+            title: "HOLD — Do Not Buy Domain",
+            reason: "未勾选「已打开美区无痕/无个性化 Google 前 10 真实结果」，系统强制锁定黄灯，禁止放行与注册域名。",
+            pills: pills,
+            bullets: holdBullets
+          };
+        } else {
+          var rejectReasons = [];
+          if (compliance === "redline") {
+            rejectReasons.push("Gate 2 一票否决：触碰法律、商标侵权或支付风控红线。");
+          }
+          if (giantLocked === "yes") {
+            rejectReasons.push("Gate 1 不通过：美区 Google 前 10 已被巨头与高权重老站焊死。");
+          }
+          if (aiOverview === "severe") {
+            rejectReasons.push("Gate 1 不通过：AI Overview / 零点击答案框严重截流，自然点击空间枯竭。");
+          }
+          if (autopsyVerdict === "suspected_rereg" && weakSites === "0") {
+            rejectReasons.push("Gate 3 假新站陷阱：标杆域名疑似过期老米重注（SUSPECTED_EXPIRED_DOMAIN_REREG），且前 10 无其他弱站空间。");
+          }
+
+          if (rejectReasons.length > 0) {
+            verdict = {
+              code: "REJECT",
+              className: "is-reject",
+              tag: "REJECT",
+              title: "REJECT — Drop This Candidate",
+              reason: "触发硬性淘汰条件，建议立刻放弃该词/方向，避免沉没成本。",
+              pills: pills,
+              bullets: rejectReasons
+            };
+          } else {
+            var gate1Pass = (weakSites === "1-2" || weakSites === "3+") &&
+              giantLocked === "no" &&
+              (aiOverview === "none" || aiOverview === "partial");
+            var gate2Pass = compliance === "pass";
+            var gate3Pass = autopsyVerdict === "clean";
+
+            if (gate1Pass && gate2Pass && gate3Pass) {
+              var goBullets = [
+                "Gate 1 通过：已完成美区无个性化 Google 前 10 实核，存在 " + weakSites + " 个弱站/新站空隙，非巨头焊死且未被严重零点击截流。",
+                "Gate 2 通过：无法律与支付合规红线。",
+                "Gate 3 通过：RDAP 与 Wayback 老米验尸无异常，可按首屏 3 条防流失准则推进精益 MVP。"
+              ];
+              verdict = {
+                code: "GO",
+                className: "is-go",
+                tag: "PASS · GO",
+                title: "GO — Build Lean MVP",
+                reason: "三道门禁全部通过，可按最小可行版本（Lean MVP）快速验证上线。",
+                pills: pills,
+                bullets: goBullets
+              };
+            } else {
+              var pending = [];
+              if (!weakSites) pending.push("Gate 1 待补：请选择前 10 中新站/弱站/免费二级域数量。");
+              if (weakSites === "0") pending.push("Gate 1 警示：前 10 弱站数量为 0，缺少小站切入证据，暂不建议建站。");
+              if (!aiOverview) pending.push("Gate 1 待补：请选择 AI Overview / 零点击截流程度。");
+              if (!giantLocked) pending.push("Gate 1 待补：请确认前 10 是否被巨头/权威老站焊死。");
+              if (!compliance) pending.push("Gate 2 待补：请完成法律与支付合规排雷。");
+              if (autopsyVerdict === "unverified") pending.push("Gate 3 待补：请运行 RDAP + Wayback 验尸并选择结论。");
+              if (autopsyVerdict === "suspected_rereg") pending.push("Gate 3 警示：检测到疑似过期老米重注（SUSPECTED_EXPIRED_DOMAIN_REREG），请逐一复核其余弱站是否为真实新站后再决定。");
+
+              verdict = {
+                code: "HOLD",
+                className: "is-hold",
+                tag: "PENDING · HOLD",
+                title: "HOLD — Do Not Buy Domain",
+                reason: "三道门禁尚未全部满足放行条件，请补齐以下核验项后再做决定。",
+                pills: pills,
+                bullets: pending
+              };
+            }
+          }
+        }
+
+        applyVerdictToPanel(
+          el.topVerdictPanel, el.topVerdictTag, el.topVerdictTitle,
+          el.topGatePills, el.topVerdictReason, el.topVerdictBullets, verdict
+        );
+        applyVerdictToPanel(
+          el.bottomVerdictPanel, el.bottomVerdictTag, el.bottomVerdictTitle,
+          el.bottomGatePills, el.bottomVerdictReason, el.bottomVerdictBullets, verdict
+        );
+
+        // Above-the-fold retention progress
+        var retItems = [
+          { checked: el.retExample.checked, label: "首屏预载生活场景一键示例" },
+          { checked: el.retAnchor.checked, label: "一眼亮明省钱 / 省时锚点" },
+          { checked: el.retCollapse.checked, label: "折叠进阶参数" }
+        ];
+        var retDone = 0;
+        for (var i = 0; i < retItems.length; i++) {
+          if (retItems[i].checked) retDone++;
+        }
+        el.retentionProgress.textContent = retDone + " / 3 已自查";
+
+        // Build Markdown report
+        var weakMap = { "": "未选择", "0": "0 个", "1-2": "1-2 个", "3+": "3+ 个" };
+        var aiMap = { "": "未选择", "none": "无明显截流", "partial": "部分截流", "severe": "严重截流" };
+        var giantMap = { "": "未选择", "no": "否", "yes": "是（巨头焊死）" };
+        var compMap = { "": "未核验", "pass": "合规通过", "redline": "触碰红线" };
+        var autopsyMap = {
+          "unverified": "尚未核验",
+          "clean": "吻合无异常（CLEAN_CONSISTENT / NO_WAYBACK_ARCHIVE）",
+          "suspected_rereg": "疑似过期老米重注（SUSPECTED_EXPIRED_DOMAIN_REREG）"
+        };
+
+        var yearLine = "未填写";
+        if (rdapYear !== null || wbYear !== null) {
+          var gapStr = (rdapYear !== null && wbYear !== null)
+            ? " | Gap: " + (rdapYear - wbYear >= 0 ? "+" : "") + (rdapYear - wbYear) + "y"
+            : "";
+          yearLine = "RDAP=" + (rdapYear !== null ? rdapYear : "n/a") +
+            " | Wayback=" + (wbYear !== null ? wbYear : "n/a") + gapStr;
+        }
+
+        var mdLines = [
+          "# Zero-Cost SERP Gate Scorecard",
+          "",
+          "- **Final Verdict**: **" + verdict.title + "**",
+          "- **Keyword**: " + (keyword ? "`" + keyword + "`" : "_(未填写)_"),
+          "- **Target / Competitor Domain**: " + (domain ? "`" + domain + "`" : "_(未填写)_"),
+          "",
+          "## Direct Verification Links",
+          "- **US Google (`hl=en&gl=us&pws=0`)**: " + (currentLinks.google || "_(未生成)_"),
+          "- **Wayback Machine**: " + (currentLinks.wayback || "_(未生成)_"),
+          "- **RDAP**: " + (currentLinks.rdap || "_(未生成)_"),
+          "",
+          "## Three-Gate Audit",
+          "### Gate 1 — US Google Top-10 Reality Check",
+          "- [" + (serpVerified ? "x" : " ") + "] 已打开美区无痕/无个性化 Google 前 10 真实结果 (`hl=en&gl=us&pws=0`)",
+          "- 前 10 新站/弱站/免费二级域数量: " + weakMap[weakSites],
+          "- AI Overview / 零点击截流: " + aiMap[aiOverview],
+          "- 前 10 是否被巨头/权威老站焊死: " + giantMap[giantLocked],
+          "",
+          "### Gate 2 — Legal & Payment Compliance",
+          "- 合规核验结论: " + compMap[compliance],
+          "",
+          "### Gate 3 — Wayback + RDAP Domain Autopsy",
+          "- 年份记录: " + yearLine,
+          "- 老米验尸结论: " + autopsyMap[autopsyVerdict],
+          "",
+          "## Above-the-Fold 3 Retention Rules (" + retDone + "/3)",
+          "- [" + (retItems[0].checked ? "x" : " ") + "] ① " + retItems[0].label,
+          "- [" + (retItems[1].checked ? "x" : " ") + "] ② " + retItems[1].label,
+          "- [" + (retItems[2].checked ? "x" : " ") + "] ③ " + retItems[2].label,
+          "",
+          "## Decision Notes",
+          "- " + verdict.reason
+        ];
+
+        for (var j = 0; j < verdict.bullets.length; j++) {
+          mdLines.push("- " + verdict.bullets[j]);
+        }
+
+        currentMarkdown = mdLines.join("\n") + "\n";
+        el.mdPreview.textContent = currentMarkdown;
+      }
+
+      function loadExample1() {
+        el.keywordInput.value = "ai code security scanner";
+        el.domainInput.value = "snyk.io";
+        el.serpVerifiedCheck.checked = true;
+        setRadioValue("weakSites", "0");
+        setRadioValue("aiOverview", "partial");
+        setRadioValue("giantLocked", "yes");
+        setRadioValue("compliance", "pass");
+        el.rdapYearInput.value = "2015";
+        el.waybackYearInput.value = "2015";
+        syncAutopsyFromYears();
+        el.retExample.checked = false;
+        el.retAnchor.checked = false;
+        el.retCollapse.checked = false;
+        evaluateState();
+        showToast("已载入公开反例 1：巨头焊死企业级 SERP -> REJECT");
+      }
+
+      function loadExample2() {
+        el.keywordInput.value = "wcag compliance checker";
+        el.domainInput.value = "wcagcompliancecheck.com";
+        el.serpVerifiedCheck.checked = true;
+        setRadioValue("weakSites", "0");
+        setRadioValue("aiOverview", "partial");
+        setRadioValue("giantLocked", "yes");
+        setRadioValue("compliance", "pass");
+        el.rdapYearInput.value = "2025";
+        el.waybackYearInput.value = "2019";
+        syncAutopsyFromYears();
+        el.retExample.checked = false;
+        el.retAnchor.checked = false;
+        el.retCollapse.checked = false;
+        evaluateState();
+        showToast("已载入公开反例 2：RDAP 2025 vs Wayback 2019 老米重注反例 -> REJECT");
+      }
+
+      function resetAll() {
+        el.keywordInput.value = "";
+        el.domainInput.value = "";
+        el.serpVerifiedCheck.checked = false;
+        setRadioValue("weakSites", "");
+        setRadioValue("aiOverview", "");
+        setRadioValue("giantLocked", "");
+        setRadioValue("compliance", "");
+        el.rdapYearInput.value = "";
+        el.waybackYearInput.value = "";
+        setRadioValue("autopsyVerdict", "unverified");
+        el.autopsyCalcBanner.classList.remove("is-rereg", "is-clean");
+        el.autopsyCalcBanner.textContent =
+          "输入 RDAP 与 Wayback 年份可自动计算差值（若 RDAP 年份 - Wayback 年份 >= 1，将提示 SUSPECTED_EXPIRED_DOMAIN_REREG）。";
+        el.retExample.checked = false;
+        el.retAnchor.checked = false;
+        el.retCollapse.checked = false;
+        evaluateState();
+        showToast("已重置全部评分项（硬防呆锁恢复激活）");
+      }
+
+      function downloadMarkdown() {
+        var base = el.keywordInput.value.trim() || cleanDomain(el.domainInput.value) || "scorecard";
+        var slug = base.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "scorecard";
+        var filename = "serp-gate-" + slug + ".md";
+        var blob = new Blob([currentMarkdown], { type: "text/markdown;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 1000);
+        showToast("已导出 " + filename);
+      }
+
+      // Bind events
+      el.keywordInput.addEventListener("input", evaluateState);
+      el.domainInput.addEventListener("input", evaluateState);
+      el.serpVerifiedCheck.addEventListener("change", evaluateState);
+      el.retExample.addEventListener("change", evaluateState);
+      el.retAnchor.addEventListener("change", evaluateState);
+      el.retCollapse.addEventListener("change", evaluateState);
+
+      el.rdapYearInput.addEventListener("input", function () {
+        syncAutopsyFromYears();
+        evaluateState();
+      });
+      el.waybackYearInput.addEventListener("input", function () {
+        syncAutopsyFromYears();
+        evaluateState();
+      });
+
+      var radios = document.querySelectorAll('input[type="radio"]');
+      for (var i = 0; i < radios.length; i++) {
+        radios[i].addEventListener("change", evaluateState);
+      }
+
+      el.googleCopyBtn.addEventListener("click", function () {
+        copyText(currentLinks.google, function () {
+          flashButtonLabel(el.googleCopyBtn, "Copied ✓");
+        });
+      });
+      el.waybackCopyBtn.addEventListener("click", function () {
+        copyText(currentLinks.wayback, function () {
+          flashButtonLabel(el.waybackCopyBtn, "Copied ✓");
+        });
+      });
+      el.rdapCopyBtn.addEventListener("click", function () {
+        copyText(currentLinks.rdap, function () {
+          flashButtonLabel(el.rdapCopyBtn, "Copied ✓");
+        });
+      });
+
+      el.btnExample1.addEventListener("click", loadExample1);
+      el.btnExample2.addEventListener("click", loadExample2);
+      el.btnReset.addEventListener("click", resetAll);
+
+      el.btnCopyMd.addEventListener("click", function () {
+        copyText(currentMarkdown, function () {
+          flashButtonLabel(el.btnCopyMd, "已复制 Markdown ✓");
+          showToast("Markdown 评估单已复制到剪贴板");
+        });
+      });
+      el.btnDownloadMd.addEventListener("click", downloadMarkdown);
+
+      // Initial render
+      evaluateState();
+    })();
+  </script>
+</body>
+</html>
