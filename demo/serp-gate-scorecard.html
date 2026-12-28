@@ -1104,6 +1104,8 @@
       var currentLinks = { google: "", wayback: "", rdap: "" };
       var currentMarkdown = "";
       var toastTimer = null;
+      var lastKeyword = "";
+      var lastDomain = "";
 
       function getRadioValue(name) {
         var checked = document.querySelector('input[name="' + name + '"]:checked');
@@ -1121,14 +1123,29 @@
         if (!raw) return "";
         var text = raw.trim().replace(/^["'<>]+|["'<>]+$/g, "");
         if (!text) return "";
-        text = text.replace(/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//, "");
-        text = text.replace(/^\/\//, "");
-        text = text.split(/[/?#\s]/)[0];
-        if (text.indexOf("@") !== -1) {
-          text = text.split("@").pop();
+        var schemeIdx = text.indexOf("://");
+        if (schemeIdx !== -1) {
+          var scheme = text.slice(0, schemeIdx).toLowerCase();
+          if (scheme !== "http" && scheme !== "https") {
+            return "";
+          }
+          text = text.slice(schemeIdx + 3);
+        } else if (text.indexOf("//") === 0) {
+          return "";
         }
+        text = text.split(/[/?#\s]/)[0];
         if (text.indexOf(":") !== -1) {
-          text = text.split(":")[0];
+          var parts = text.split(":");
+          var portStr = parts[1] || "";
+          var portNum = parseInt(portStr, 10);
+          if (parts.length === 2 && /^\d+$/.test(portStr) && portNum >= 1 && portNum <= 65535 && parts[0].indexOf(".") !== -1) {
+            text = parts[0];
+          } else {
+            return "";
+          }
+        }
+        if (text.indexOf("@") !== -1) {
+          return "";
         }
         text = text.toLowerCase().replace(/\.+$/, "");
         if (text.indexOf("www.") === 0 && text.split(".").length >= 3) {
@@ -1539,9 +1556,38 @@
         el.mdPreview.textContent = currentMarkdown;
       }
 
+      function resetGate1And2() {
+        var hadState = el.serpVerifiedCheck.checked ||
+          getRadioValue("weakSites") !== "" ||
+          getRadioValue("aiOverview") !== "" ||
+          getRadioValue("giantLocked") !== "" ||
+          getRadioValue("compliance") !== "";
+        el.serpVerifiedCheck.checked = false;
+        setRadioValue("weakSites", "");
+        setRadioValue("aiOverview", "");
+        setRadioValue("giantLocked", "");
+        setRadioValue("compliance", "");
+        return hadState;
+      }
+
+      function resetGate3() {
+        var hadState = el.rdapYearInput.value.trim() !== "" ||
+          el.waybackYearInput.value.trim() !== "" ||
+          getRadioValue("autopsyVerdict") !== "unverified";
+        el.rdapYearInput.value = "";
+        el.waybackYearInput.value = "";
+        setRadioValue("autopsyVerdict", "unverified");
+        el.autopsyCalcBanner.classList.remove("is-rereg", "is-clean");
+        el.autopsyCalcBanner.textContent =
+          "输入 RDAP 与 Wayback 年份可自动计算差值（若 RDAP 年份 - Wayback 年份 >= 1，将提示 SUSPECTED_EXPIRED_DOMAIN_REREG）。";
+        return hadState;
+      }
+
       function loadExample1() {
         el.keywordInput.value = "ai code security scanner";
         el.domainInput.value = "snyk.io";
+        lastKeyword = el.keywordInput.value.trim();
+        lastDomain = el.domainInput.value.trim();
         el.serpVerifiedCheck.checked = true;
         setRadioValue("weakSites", "0");
         setRadioValue("aiOverview", "partial");
@@ -1560,6 +1606,8 @@
       function loadExample2() {
         el.keywordInput.value = "wcag compliance checker";
         el.domainInput.value = "wcagcompliancecheck.com";
+        lastKeyword = el.keywordInput.value.trim();
+        lastDomain = el.domainInput.value.trim();
         el.serpVerifiedCheck.checked = true;
         setRadioValue("weakSites", "0");
         setRadioValue("aiOverview", "partial");
@@ -1578,17 +1626,10 @@
       function resetAll() {
         el.keywordInput.value = "";
         el.domainInput.value = "";
-        el.serpVerifiedCheck.checked = false;
-        setRadioValue("weakSites", "");
-        setRadioValue("aiOverview", "");
-        setRadioValue("giantLocked", "");
-        setRadioValue("compliance", "");
-        el.rdapYearInput.value = "";
-        el.waybackYearInput.value = "";
-        setRadioValue("autopsyVerdict", "unverified");
-        el.autopsyCalcBanner.classList.remove("is-rereg", "is-clean");
-        el.autopsyCalcBanner.textContent =
-          "输入 RDAP 与 Wayback 年份可自动计算差值（若 RDAP 年份 - Wayback 年份 >= 1，将提示 SUSPECTED_EXPIRED_DOMAIN_REREG）。";
+        lastKeyword = "";
+        lastDomain = "";
+        resetGate1And2();
+        resetGate3();
         el.retExample.checked = false;
         el.retAnchor.checked = false;
         el.retCollapse.checked = false;
@@ -1615,8 +1656,27 @@
       }
 
       // Bind events
-      el.keywordInput.addEventListener("input", evaluateState);
-      el.domainInput.addEventListener("input", evaluateState);
+      el.keywordInput.addEventListener("input", function () {
+        var nextKw = el.keywordInput.value.trim();
+        if (nextKw !== lastKeyword) {
+          lastKeyword = nextKw;
+          if (resetGate1And2()) {
+            showToast("候选关键词已变更，已自动重置 Gate 1/2 并重新锁定 HOLD");
+          }
+        }
+        evaluateState();
+      });
+
+      el.domainInput.addEventListener("input", function () {
+        var nextDom = el.domainInput.value.trim();
+        if (nextDom !== lastDomain) {
+          lastDomain = nextDom;
+          if (resetGate3()) {
+            showToast("候选域名已变更，已自动清空 Gate 3 老米验尸状态");
+          }
+        }
+        evaluateState();
+      });
       el.serpVerifiedCheck.addEventListener("change", evaluateState);
       el.retExample.addEventListener("change", evaluateState);
       el.retAnchor.addEventListener("change", evaluateState);

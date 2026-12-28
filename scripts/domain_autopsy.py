@@ -62,30 +62,59 @@ def validate_http_base(url: str, flag_name: str) -> str:
     return cleaned.rstrip("/")
 
 
-def normalize_domain(raw: str) -> str:
-    """Extract a clean lowercase domain host from a raw string or URL."""
+def parse_domain_input(raw: str) -> tuple[str, str | None]:
+    """Validate scheme and extract a clean lowercase domain host.
+
+    Allows only explicit http:// or https:// URLs, or bare domains
+    (optionally with :port and /path). Rejects all other schemes such as
+    file://, ftp://, javascript:, data:, or mailto:.
+    """
     text = raw.strip().strip("\"'<>")
     if not text:
-        return ""
+        return "", "Empty domain input."
+
     if "://" in text:
         parsed = urllib.parse.urlsplit(text)
+        scheme = (parsed.scheme or "").lower()
+        if scheme not in ("http", "https"):
+            return (
+                "",
+                f"Disallowed URL scheme '{scheme}://': only http://, https://, or bare domains are allowed.",
+            )
         host = parsed.hostname or ""
     elif text.startswith("//"):
-        parsed = urllib.parse.urlsplit("https:" + text)
-        host = parsed.hostname or ""
+        return (
+            "",
+            "Protocol-relative URLs ('//...') are not accepted; use http://, https://, or a bare domain.",
+        )
     else:
-        # Strip path, query, fragment, userinfo, and port cleanly.
         candidate = re.split(r"[/?#\s]", text, maxsplit=1)[0]
-        if "@" in candidate:
-            candidate = candidate.rsplit("@", 1)[-1]
         if ":" in candidate:
-            candidate = candidate.split(":", 1)[0]
+            left, right = candidate.split(":", 1)
+            if right.isdigit() and 1 <= int(right) <= 65535 and "." in left and "@" not in left:
+                candidate = left
+            else:
+                return (
+                    "",
+                    f"Disallowed URL scheme or malformed host:port in {raw!r}; only http://, https://, or bare domains are allowed.",
+                )
+        if "@" in candidate:
+            return "", f"Invalid domain syntax (unexpected '@'): {raw!r}"
         host = candidate
 
     host = host.strip().lower().rstrip(".")
     if host.startswith("www.") and host.count(".") >= 2:
         host = host[4:]
-    return host
+
+    if not is_valid_domain(host):
+        return "", f"Invalid domain syntax: {raw!r}"
+    return host, None
+
+
+def normalize_domain(raw: str) -> str:
+    """Return normalized lowercase domain host, or empty string if invalid."""
+    domain, _err = parse_domain_input(raw)
+    return domain
 
 
 def is_valid_domain(domain: str) -> bool:
@@ -253,13 +282,13 @@ def inspect_domain(
     wayback_base: str,
     timeout: float,
 ) -> AutopsyResult:
-    domain = normalize_domain(raw_domain)
-    if not is_valid_domain(domain):
+    domain, parse_err = parse_domain_input(raw_domain)
+    if parse_err or not is_valid_domain(domain):
         return AutopsyResult(
-            domain=domain or raw_domain.strip(),
+            domain=raw_domain.strip(),
             status="INVALID_DOMAIN",
-            errors=[f"Invalid domain syntax: {raw_domain!r}"],
-            summary="Skipped invalid domain name.",
+            errors=[parse_err or f"Invalid domain syntax: {raw_domain!r}"],
+            summary="Skipped invalid domain or disallowed URL scheme.",
         )
 
     rdap_info, rdap_err, rdap_not_found = query_rdap(domain, rdap_base, timeout)
