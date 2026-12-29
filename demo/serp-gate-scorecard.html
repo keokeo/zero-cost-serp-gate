@@ -938,11 +938,11 @@
         <div class="year-grid">
           <div class="field">
             <label for="rdapYearInput">RDAP 注册年份（可选）</label>
-            <input type="number" id="rdapYearInput" min="1985" max="2035" placeholder="例如：2025">
+            <input type="number" id="rdapYearInput" min="1985" max="2035" placeholder="例如：2026">
           </div>
           <div class="field">
             <label for="waybackYearInput">Wayback 最早存档年份（可选）</label>
-            <input type="number" id="waybackYearInput" min="1996" max="2035" placeholder="例如：2019">
+            <input type="number" id="waybackYearInput" min="1996" max="2035" placeholder="例如：2018">
           </div>
         </div>
 
@@ -1613,14 +1613,14 @@
         setRadioValue("aiOverview", "partial");
         setRadioValue("giantLocked", "yes");
         setRadioValue("compliance", "pass");
-        el.rdapYearInput.value = "2025";
-        el.waybackYearInput.value = "2019";
+        el.rdapYearInput.value = "2026";
+        el.waybackYearInput.value = "2018";
         syncAutopsyFromYears();
         el.retExample.checked = false;
         el.retAnchor.checked = false;
         el.retCollapse.checked = false;
         evaluateState();
-        showToast("已载入公开反例 2：RDAP 2025 vs Wayback 2019 老米重注反例 -> REJECT");
+        showToast("已载入公开反例 2：RDAP 2026 vs Wayback 2018 老米重注反例 -> REJECT");
       }
 
       function resetAll() {

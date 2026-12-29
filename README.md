@@ -50,7 +50,7 @@ Double-click [`demo/serp-gate-scorecard.html`](demo/serp-gate-scorecard.html) in
 
 - **Zero-Cost Direct Links**: Enter an English keyword and an optional competitor/candidate domain (only `http://`, `https://`, or bare domains are accepted; paths/ports/`www.` are normalized automatically) to generate clickable and copyable links for US unpersonalized Google (`hl=en&gl=us&pws=0`), Wayback Machine, and RDAP.
 - **Three-Gate Scorecard & Hard Lock**: Unless you explicitly check *"US unpersonalized Google Top-10 verified"*, both top and bottom verdict banners remain locked on yellow **`HOLD — Do Not Buy Domain`**. Editing the keyword automatically resets Gate 1/2 and re-engages the lock; editing the domain automatically clears Gate 3 autopsy state so prior verdicts never leak onto a new candidate.
-- **5-Second Public Rejected Demos**: Load `ai code security scanner` (giant-locked enterprise SERP -> `REJECT`) or `wcagcompliancecheck.com` (RDAP 2025 vs Wayback 2019 expired-domain reregistration -> `REJECT`) in one click.
+- **5-Second Public Rejected Demos**: Load `ai code security scanner` (giant-locked enterprise SERP -> `REJECT`) or `wcagcompliancecheck.com` (RDAP 2026 vs Wayback 2018 expired-domain reregistration -> `REJECT`) in one click.
 - **Retention Checklist & Markdown Export**: Verify the 3 above-the-fold retention rules for beginner utility sites and copy or download the full `.md` scorecard locally.
 
 ### 3-Step CLI Quickstart
@@ -123,7 +123,7 @@ cp scripts/domain_autopsy.py .agents/skills/zero-cost-serp-gate/scripts/domain_a
 
 - **一键直链区**：输入英文关键词与可选竞品域名（仅接受 `http://`、`https://` 或裸域名，自动清洗路径、端口与前导 `www.`），实时生成美区无个性化 Google（`hl=en&gl=us&pws=0`）、Wayback Machine、RDAP 三条公开直链；
 - **硬防呆判定引擎与变更自动重置**：未勾选「已打开美区无痕/无个性化 Google 前 10 真实结果」前，顶部与底部结论牌**强制锁定黄灯 `HOLD — Do Not Buy Domain`**；手动修改候选关键词会自动重置 Gate 1/2 并重新锁定 `HOLD`，手动修改候选域名会自动清空 Gate 3 验尸结果，防止旧裁决串用；
-- **5 秒反例体验**：内置 `ai code security scanner`（巨头焊死反例）与 `wcagcompliancecheck.com`（RDAP 2025 vs Wayback 2019 老米重注反例）两个公开反例一键载入；
+- **5 秒反例体验**：内置 `ai code security scanner`（巨头焊死反例）与 `wcagcompliancecheck.com`（RDAP 2026 vs Wayback 2018 老米重注反例）两个公开反例一键载入；
 - **首屏防流失自查 & 导出**：附带小白工具站首屏 3 条自查清单，支持一键复制与下载 `.md` 评估单。
 
 ### 3 步快速上手 CLI
